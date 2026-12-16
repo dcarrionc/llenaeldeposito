@@ -2,7 +2,7 @@ name: Actualizar precios y publicar
 
 on:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '17 */3 * * *' # cada 3 horas (UTC)
   workflow_dispatch: {}
   push:
     branches: [main]
@@ -20,6 +20,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      skip: ${{ steps.gen.outputs.skip }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,6 +30,7 @@ jobs:
       - name: Descomprimir proyecto
         run: unzip -oq sitio.zip
       - name: Generar web con precios oficiales
+        id: gen
         working-directory: gasolineras
         env:
           SITE_NAME: ${{ vars.SITE_NAME }}
@@ -43,11 +46,13 @@ jobs:
           GA_ID: ${{ vars.GA_ID }}
         run: node scripts/build.mjs
       - uses: actions/upload-pages-artifact@v3
+        if: steps.gen.outputs.skip != 'true'
         with:
           path: gasolineras/dist
 
   deploy:
     needs: build
+    if: needs.build.outputs.skip != 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
